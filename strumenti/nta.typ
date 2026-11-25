@@ -199,8 +199,8 @@
   pagebreak(weak: true)
 }
 
-// libri poetici a una colonna anche nell'edizione per la stampa
-#let poetici = (18, 19, 20, 21, 22)
+// i Salmi a una colonna anche nell'edizione per la stampa
+#let poetici = (19,)
 #for lib in D.libri {
   pagebreak(weak: true, to: if stampa { none } else { none })
   let poetico = stampa and lib.book in poetici
