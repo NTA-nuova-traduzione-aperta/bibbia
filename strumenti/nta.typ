@@ -199,11 +199,17 @@
   pagebreak(weak: true)
 }
 
+// libri poetici a una colonna anche nell'edizione per la stampa
+#let poetici = (18, 19, 20, 21, 22)
 #for lib in D.libri {
   pagebreak(weak: true, to: if stampa { none } else { none })
+  let poetico = stampa and lib.book in poetici
   let sal = lib.book == 19
   place(top + center, scope: "parent", float: true, clearance: 2mm, [#heading(level: 1, lib.name)#label("libro-" + str(lib.book))])
   if "intro" in lib { presentazione(lib) }
+  // il testo dei libri poetici su una colonna, con il corpo più grande (la presentazione resta a due)
+  set page(columns: if poetico { 1 } else { colonne })
+  set text(size: if poetico { 9.6pt } else { corpo })
   let pezzi = ()        // paragrafo in prosa in costruzione
   let cap = 0
   for v in lib.verses {
