@@ -1,11 +1,12 @@
 # A ogni tag di revisione (AA.MM, es. 26.11) genera PDF, ePub e JSON e li allega alla release.
+# I tag AA.MM.N (es. 26.11.1) sono rilasci di correzione della stessa revisione: stesso flusso.
 # Si può lanciare anche a mano (Actions → Release → Run workflow) per provare i file senza tag:
 # in quel caso li carica solo come artefatti del job.
 name: Release
 
 on:
   push:
-    tags: ["[0-9][0-9].[0-9][0-9]"]
+    tags: ["[0-9][0-9].[0-9][0-9]", "[0-9][0-9].[0-9][0-9].[0-9]*"]
   workflow_dispatch:
     inputs:
       revisione:
@@ -50,9 +51,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          BASE="${REV%.*}"; [ "$BASE" = "${BASE%.*}" ] && BASE="$REV"   # 26.11.1 -> 26.11
+          if [ "$BASE" = "$REV" ]; then TITOLO="NTA — Revisione $REV"; INTRO="revisione $REV"
+          else TITOLO="NTA — Revisione $BASE (correzioni ${REV##*.})"; INTRO="revisione $BASE con le correzioni ${REV##*.} ($REV)"; fi
           gh release create "$REV" dist/* \
-            --title "NTA — Revisione $REV" \
-            --notes "La Sacra Bibbia, Nuova Traduzione Aperta, revisione $REV (CC BY-SA 4.0).
+            --title "$TITOLO" \
+            --notes "La Sacra Bibbia, Nuova Traduzione Aperta, $INTRO (CC BY-SA 4.0).
 
           - **nta.pdf**: PDF A5 da leggere (una colonna)
           - **nta.epub**: per e-reader e app di lettura
