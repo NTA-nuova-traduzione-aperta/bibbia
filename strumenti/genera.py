@@ -8,9 +8,12 @@ Uso (dalla radice del repo, con `pip install -r strumenti/requisiti.txt`):
   python strumenti/genera.py --formato stampa  --revisione 26.11 --solo "1:1-3,19:23" --out prova.pdf
   python strumenti/genera.py --formato stampa  --revisione 26.11 --solo "19,20,40,41,42,43,44" \
       --copertina "Salmi|Proverbi|Vangeli e Atti" --out nta-salmi-vangeli.pdf
+  python strumenti/genera.py --formato lulu    --revisione 26.11 --solo "19,20,40,41,42,43,44" \
+      --copertina "Salmi|Proverbi|Vangeli e Atti" --introduzione introduzione.md --out nta-lulu.pdf
 
 Formati: "lettura" (PDF A5, una colonna), "stampa" (PDF A5, due colonne, edizione economica, con le
-presentazioni dei libri: non va nella release pubblica), "epub" (EPUB 3, copertina e indice per libri e capitoli). --solo limita a libro:capitoli (prove).
+presentazioni dei libri: non va nella release pubblica), "lulu" (interno per lulu.com: come "stampa", ma senza copertina, con i
+margini di Lulu, in nero e con pagine pari; stampa anche le misure della copertina), "epub" (EPUB 3, copertina e indice per libri e capitoli). --solo limita a libro:capitoli (prove).
 """
 import argparse
 import glob
@@ -26,7 +29,7 @@ RADICE = os.path.dirname(QUI)
 SITO = "https://nta-nuova-traduzione-aperta.github.io"
 REPO = "https://github.com/NTA-nuova-traduzione-aperta/bibbia"
 FONT = os.path.join(QUI, "font")
-FILE_TYPST = ("nta.typ", "copertina.typ", "nta-logo.svg", "nta-logo-inchiostro.svg")
+FILE_TYPST = ("nta.typ", "copertina.typ", "nta-logo.svg", "nta-logo-inchiostro.svg", "nta-logo-nero.svg")
 
 
 def filtro(spec):
@@ -81,18 +84,75 @@ def carica(solo, senza_presentazioni=False):
     return libri
 
 
-def qr_svg(percorso):
+def qr_svg(percorso, colore="#17191c"):
     import segno
 
-    segno.make(SITO, error="m").save(percorso, scale=1, border=0, dark="#17191c")
+    segno.make(SITO, error="m").save(percorso, scale=1, border=0, dark=colore)
 
 
 def prepara_typst(tmp, dati):
     for nome in FILE_TYPST:
         shutil.copy(os.path.join(QUI, nome), tmp)
-    qr_svg(os.path.join(tmp, "qr-sito.svg"))
+    qr_svg(os.path.join(tmp, "qr-sito.svg"), "#000000" if dati["formato"] == "lulu" else "#17191c")
     with open(os.path.join(tmp, "dati.json"), "w", encoding="utf-8") as fh:
         json.dump(dati, fh, ensure_ascii=False)
+
+
+# Lulu Book Creation Guide (gennaio 2026): pagine massime -> margine interno consigliato, in mm
+MARGINI_LULU = ((60, 13), (150, 16), (400, 25), (600, 29), (800, 32))
+
+
+def margine_lulu(pagine):
+    for massimo, mm in MARGINI_LULU:
+        if pagine <= massimo:
+            return mm
+    sys.exit(f"{pagine} pagine: Lulu ne rilega al massimo 800, dividi l'edizione in più volumi")
+
+
+def pdf_lulu(dati):
+    """PDF dell'interno e numero di pagine; il margine interno cresce con le pagine."""
+    import typst
+
+    with tempfile.TemporaryDirectory() as tmp:
+        dati["margine_interno"] = 25
+        while True:
+            prepara_typst(tmp, dati)
+            compilatore = typst.Compiler(os.path.join(tmp, "nta.typ"), root=tmp, font_paths=[FONT], sys_inputs=ingressi(dati))
+            pagine = json.loads(compilatore.query("<pagine>", field="value", one=True))
+            serve = margine_lulu(pagine)
+            # si allarga sempre; si stringe solo dal valore di partenza, così il ciclo finisce
+            if serve == dati["margine_interno"] or (serve < dati["margine_interno"] and dati.get("_provato")):
+                return compilatore.compile(), pagine
+            dati["margine_interno"], dati["_provato"] = serve, True
+
+
+def misure_copertina(pagine):
+    """Copertina in brossura A5 aperta (retro + dorso + fronte), con 3,175 mm di abbondanza per lato."""
+    dorso = pagine / 17.48 + 1.524
+    return (f"copertina Lulu (brossura A5): dorso {dorso:.1f} mm, file aperto "
+            f"{2 * 148 + dorso + 6.35:.1f} x {210 + 6.35:.1f} mm con l'abbondanza; testi ad almeno 12,7 mm dal taglio")
+
+
+def leggi_introduzione(percorso):
+    """Testo semplice: paragrafi separati da una riga vuota, '# ' titolo, '## ' sottotitolo,
+    '-- ' firma a destra, *corsivo*, **grassetto**. Gli a capo dentro un paragrafo non contano."""
+    blocchi = []
+    testo = open(percorso, encoding="utf-8-sig").read().replace("\r\n", "\n")
+    for grezzo in re.split(r"\n\s*\n", testo.strip()):
+        tipo, t = "paragrafo", " ".join(grezzo.split())
+        for segno, nome in (("## ", "sottotitolo"), ("# ", "titolo"), ("-- ", "firma"), ("— ", "firma")):
+            if t.startswith(segno):
+                tipo, t = nome, t[len(segno):]
+                break
+        pezzi = []
+        for m in re.finditer(r"\*\*(.+?)\*\*|\*(.+?)\*|([^*]+|\*)", t):
+            stile = "g" if m.group(1) else "c" if m.group(2) else ""
+            pezzi.append({"stile": stile, "t": m.group(1) or m.group(2) or m.group(3)})
+        if pezzi:
+            blocchi.append({"tipo": tipo, "pezzi": pezzi})
+    if not blocchi:
+        sys.exit(f"{percorso}: introduzione vuota")
+    return blocchi
 
 
 def pdf(dati):
@@ -120,17 +180,18 @@ def copertina_png(dati):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--formato", choices=["stampa", "lettura", "epub"], default="lettura")
+    ap.add_argument("--formato", choices=["stampa", "lulu", "lettura", "epub"], default="lettura")
     ap.add_argument("--revisione", required=True, help="es. 26.11")
     ap.add_argument("--out", required=True)
     ap.add_argument("--solo", help="libro:capitoli, per le prove")
     ap.add_argument("--copertina", help='edizione con una scelta di libri: parole della copertina, es. "Salmi|Proverbi|Vangeli e Atti"')
+    ap.add_argument("--introduzione", help="file di testo con l'introduzione dell'edizione, solo PDF (vedi leggi_introduzione)")
     ap.add_argument("--senza-presentazioni", action="store_true", help="stampa: solo il testo biblico")
     a = ap.parse_args()
 
     meta = json.load(open(os.path.join(RADICE, "meta.json"), encoding="utf-8"))
     # le presentazioni dei libri per ora vanno solo nell'edizione per la stampa
-    libri = carica(a.solo, a.senza_presentazioni or a.formato != "stampa")
+    libri = carica(a.solo, a.senza_presentazioni or a.formato not in ("stampa", "lulu"))
     dati = {
         "formato": a.formato,
         "revisione": a.revisione,
@@ -140,6 +201,10 @@ def main():
         "libri": libri,
         "copertina": [p.strip() for p in a.copertina.split("|")] if a.copertina else [],
     }
+    if a.introduzione:
+        if a.formato == "epub":
+            ap.error("--introduzione vale solo per i PDF")
+        dati["introduzione"] = leggi_introduzione(a.introduzione)
     if a.formato == "epub":
         from epub import scrivi_epub
 
@@ -147,6 +212,11 @@ def main():
             qr = os.path.join(tmp, "qr.svg")
             qr_svg(qr)
             scrivi_epub(a.out, dati, copertina_png(dati), open(qr, encoding="utf-8").read(), SITO, REPO)
+    elif a.formato == "lulu":
+        contenuto, pagine = pdf_lulu(dati)
+        with open(a.out, "wb") as fh:
+            fh.write(contenuto)
+        print(f"{pagine} pagine, margine interno {dati['margine_interno']} mm\n{misure_copertina(pagine)}", file=sys.stderr)
     else:
         with open(a.out, "wb") as fh:
             fh.write(pdf(dati))

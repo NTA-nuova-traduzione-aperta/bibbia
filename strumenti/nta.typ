@@ -1,11 +1,15 @@
 // Impaginazione della NTA (PDF). Legge dati.json, scritto da genera.py.
-// Formati: "stampa" (A5, due colonne, economica) e "lettura" (A5, una colonna).
+// Formati: "stampa" (A5, due colonne, economica), "lulu" (come "stampa", interno per lulu.com: senza
+// copertina, margini di Lulu, tutto in nero, pagine pari) e "lettura" (A5, una colonna).
 
 #let D = json("dati.json")
 #let F = D.formato
-#let stampa = F == "stampa"
-#let blu = rgb("#1d3f7a")
-#let rosso = rgb("#a6231d")
+#let lulu = F == "lulu"
+#let stampa = F == "stampa" or lulu
+// lulu si stampa in bianco e nero: nero pieno, i colori diventerebbero grigi retinati
+#let blu = if lulu { black } else { rgb("#1d3f7a") }
+#let rosso = if lulu { black } else { rgb("#a6231d") }
+#let grigio = if lulu { black } else { luma(90) }
 
 #let corpo = if stampa { 8.4pt } else { 10.5pt }
 #let colonne = if stampa { 2 } else { 1 }
@@ -19,10 +23,15 @@
 #set par(justify: true, leading: if stampa { 0.5em } else { 0.62em }, spacing: if stampa { 0.5em } else { 0.7em })
 
 // ---------- Pagine iniziali, senza intestazione ----------
-#set page(paper: "a5", margin: 18mm, header: none, footer: none)
+// per lulu il margine interno dipende dal numero di pagine: lo calcola genera.py
+#let interno = D.at("margine_interno", default: 20) * 1mm
+#set page(paper: "a5", margin: if lulu { (inside: interno, outside: 15mm, y: 18mm) } else { 18mm }, header: none, footer: none)
 
-#include "copertina.typ"
-#if stampa { page[] }
+// per lulu la copertina è un file a parte: l'interno comincia dal frontespizio
+#if not lulu {
+  include "copertina.typ"
+  if stampa { page[] }
+}
 
 // Frontespizio
 #page[
@@ -36,9 +45,9 @@
   #v(4mm)
   #text(size: 12pt)[Nuova Traduzione Aperta]
   #v(2mm)
-  #text(size: 9.5pt, fill: luma(90))[Revisione #D.revisione]
+  #text(size: 9.5pt, fill: grigio)[Revisione #D.revisione]
   #v(1fr)
-  #image("nta-logo.svg", width: 18mm)
+  #image(if lulu { "nta-logo-nero.svg" } else { "nta-logo.svg" }, width: 18mm)
 ]
 
 // Colophon
@@ -61,7 +70,7 @@
 
   #grid(columns: (auto, 1fr), gutter: 3mm, align: horizon,
     image("qr-sito.svg", width: 20mm),
-    text(size: 7pt, fill: luma(90), hyphenate: false)[Inquadra il codice per aprire il sito della NTA: testo aggiornato, download e segnalazioni.])
+    text(size: 7pt, fill: grigio, hyphenate: false)[Inquadra il codice per aprire il sito della NTA: testo aggiornato, download e segnalazioni.])
 
   #D.numerazione
 ]
@@ -75,6 +84,25 @@
   #text(size: 11pt, style: "italic")[La gloria, l'onore e la lode, tutte a Lui]
 ]
 #if stampa { page[] }
+
+// Introduzione dell'edizione (--introduzione), a una colonna, da pagina dispari
+#let introduzione = D.at("introduzione", default: ())
+#if introduzione.len() > 0 {
+  page({
+    set text(size: 10pt)
+    set par(leading: 0.62em, spacing: 0.62em, first-line-indent: 1.2em)
+    let pezzi(b) = b.pezzi.map(p => {
+      if p.stile == "g" { strong(p.t) } else if p.stile == "c" { emph(p.t) } else { p.t }
+    }).join()
+    for b in introduzione {
+      if b.tipo == "titolo" { block(below: 7mm, width: 100%, align(center, text(size: 15pt, fill: blu, pezzi(b)))) }
+      else if b.tipo == "sottotitolo" { block(above: 1.4em, below: 0.7em, sticky: true, text(weight: "bold", pezzi(b))) }
+      else if b.tipo == "firma" { block(above: 1.4em, width: 100%, align(right, emph(pezzi(b)))) }
+      else { par(pezzi(b)) }
+    }
+  })
+  if stampa { context if calc.even(here().page()) { page[] } }
+}
 
 // Indice dei libri
 #page[
@@ -128,10 +156,11 @@
 }
 
 #set page(
-  margin: if stampa { (inside: 20mm, outside: 11mm, top: 15mm, bottom: 13mm) } else { (inside: 16mm, outside: 14mm, top: 17mm, bottom: 15mm) },
+  // lulu: 12,7 mm di sicurezza su ogni lato, testatina compresa
+  margin: if lulu { (inside: interno, outside: 13.5mm, top: 19mm, bottom: 14mm) } else if stampa { (inside: 20mm, outside: 11mm, top: 15mm, bottom: 13mm) } else { (inside: 16mm, outside: 14mm, top: 17mm, bottom: 15mm) },
   columns: colonne,
   header: intestazione,
-  header-ascent: 35%,
+  header-ascent: if lulu { 18% } else { 35% },
 )
 #set columns(gutter: 4.5mm)
 #set footnote.entry(separator: line(length: 25%, stroke: 0.3pt), gap: 0.3em)
@@ -169,11 +198,11 @@
   }
   if "keyVerseText" in i {
     etichetta("Versetto chiave")
-    block(fill: rgb("#edf3f4"), inset: (x: 0.8em, y: 0.6em), radius: 2pt, width: 100%, {
+    block(fill: if lulu { none } else { rgb("#edf3f4") }, stroke: if lulu { 0.4pt + black } else { none }, inset: (x: 0.8em, y: 0.6em), radius: 2pt, width: 100%, {
       set par(justify: false)
       text(style: "italic", i.keyVerseText.replace("\n", " / "))
       linebreak()
-      align(right, text(size: 0.9em, fill: luma(80), i.keyVerseRef))
+      align(right, text(size: 0.9em, fill: if lulu { black } else { luma(80) }, i.keyVerseRef))
     })
     if "keyVerseNote" in i { paragrafi(i.keyVerseNote) }
   }
@@ -240,4 +269,15 @@
     }
   }
   if pezzi.len() > 0 { par(pezzi.join()) }
+  [#metadata(none) <fine-libro>]
+}
+
+// lulu: numero di pagine pari; genera.py legge il totale per il margine interno e il dorso
+// (l'ultima pagina si prende dalla fine dell'ultimo libro: qui lo stile di pagina è già cambiato)
+#if lulu {
+  context {
+    let ultima = query(<fine-libro>).last().location().page()
+    if calc.odd(ultima) { page(columns: 1, header: none)[#hide[.]] }
+    [#metadata(ultima + calc.rem(ultima, 2)) <pagine>]
+  }
 }

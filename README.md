@@ -57,7 +57,22 @@ Ogni release (tag `AA.MM`) allega, generati da GitHub Actions con gli script in 
 `nta-libri.zip` e `interlineare.zip`. L'edizione per la stampa (`--formato stampa`, A5 a due colonne, con le
 presentazioni dei libri) si genera a parte e non è tra i file della release.
 Per generarli in locale: `pip install -r strumenti/requisiti.txt`, poi
-`python strumenti/genera.py --formato lettura|stampa|epub --revisione 26.11 --out <file>`.
+`python strumenti/genera.py --formato lettura|stampa|lulu|epub --revisione 26.11 --out <file>`.
+
+### Edizione per lulu.com
+
+`--formato lulu` genera l'interno A5 da caricare su Lulu (brossura, bianco e nero): come `stampa`, ma senza
+copertina, tutto in nero, con le pagine pari e il margine interno consigliato da Lulu per quel numero di
+pagine (al massimo 800). Alla fine scrive le misure del file di copertina, dorso compreso.
+
+```bash
+python strumenti/genera.py --formato lulu --revisione 26.11 --solo "19,20,40,41,42,43,44" \
+  --copertina "Salmi|Proverbi|Vangeli e Atti" \
+  --introduzione introduzione.md --out dist/nta-lulu.pdf
+```
+
+`--introduzione` (facoltativa) è un file di testo: paragrafi separati da una riga vuota, `# ` titolo,
+`## ` sottotitolo, `-- ` firma a destra, `*corsivo*`, `**grassetto**`.
 
 Hai trovato un errore? [Apri una segnalazione](../../issues) indicando libro, capitolo e versetto.
 
