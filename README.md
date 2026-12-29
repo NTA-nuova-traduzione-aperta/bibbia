@@ -18,6 +18,7 @@ libro sui testi originali.
 | `interlineare/` | Ebraico e greco parola per parola, con numero Strong, gloss inglese e italiana e allineamento al testo NTA |
 | `modifiche/` | Elenco mensile delle modifiche al testo, con il motivo di ciascuna |
 | `presentazioni/` | Presentazione di ogni libro (tema, scrittore, periodo, contesto, riassunto, versetto chiave, personaggi, visione cristocentrica, struttura), la stessa dell'app HBible; i versetti sono solo riferimenti |
+| `edizioni/` | Copertina e testi delle edizioni a stampa con una scelta di libri |
 | `meta.json` | Licenza, attribuzione, conteggi |
 
 ### Formato di `testo/`
@@ -66,13 +67,18 @@ copertina, tutto in nero, con le pagine pari e il margine interno consigliato da
 pagine (al massimo 800). Alla fine scrive le misure del file di copertina, dorso compreso.
 
 ```bash
-python strumenti/genera.py --formato lulu --revisione 26.11 --solo "19,20,40,41,42,43,44" \
-  --copertina "Salmi|Proverbi|Vangeli e Atti" \
-  --introduzione introduzione.md --out dist/nta-lulu.pdf
+python strumenti/genera.py --formato lulu --revisione 26.11.1 --solo "19,20,40,41,42,43,44" \
+  --copertina "Salmi|Proverbi|Vangeli|Atti degli Apostoli" \
+  --edizione edizioni/salmi-proverbi-vangeli-atti --out dist/nta-lulu.pdf
 ```
 
+`--edizione` è la cartella con `copertina.typ`, `quarta-di-copertina.md` e, se c'è, `introduzione.md`: oltre all'interno
+scrive `dist/nta-lulu-copertina.pdf` (retro, dorso e fronte, con l'abbondanza), con il dorso giusto per le pagine. `--guide`
+aggiunge le linee di taglio e di sicurezza, solo per controllo.
+
 `--introduzione` (facoltativa) è un file di testo: paragrafi separati da una riga vuota, `# ` titolo,
-`## ` sottotitolo, `-- ` firma a destra, `*corsivo*`, `**grassetto**`.
+`## ` sottotitolo, `-- ` firma a destra, `*corsivo*`, `**grassetto**`,
+righe con `> ` per un versetto citato (l'ultima è il riferimento).
 
 Hai trovato un errore? [Apri una segnalazione](../../issues) indicando libro, capitolo e versetto.
 

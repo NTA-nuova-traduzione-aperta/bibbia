@@ -9,7 +9,7 @@ Uso (dalla radice del repo, con `pip install -r strumenti/requisiti.txt`):
   python strumenti/genera.py --formato stampa  --revisione 26.11 --solo "19,20,40,41,42,43,44" \
       --copertina "Salmi|Proverbi|Vangeli e Atti" --out nta-salmi-vangeli.pdf
   python strumenti/genera.py --formato lulu    --revisione 26.11 --solo "19,20,40,41,42,43,44" \
-      --copertina "Salmi|Proverbi|Vangeli e Atti" --introduzione introduzione.md --out nta-lulu.pdf
+      --copertina "Salmi|Proverbi|Vangeli|Atti degli Apostoli" --edizione edizioni/salmi-proverbi-vangeli-atti --out nta-lulu.pdf
 
 Formati: "lettura" (PDF A5, una colonna), "stampa" (PDF A5, due colonne, edizione economica, con le
 presentazioni dei libri: non va nella release pubblica), "lulu" (interno per lulu.com: come "stampa", ma senza copertina, con i
@@ -126,19 +126,42 @@ def pdf_lulu(dati):
             dati["margine_interno"], dati["_provato"] = serve, True
 
 
+def dorso_lulu(pagine):
+    """Dorso della brossura, in mm (formula della Lulu Book Creation Guide)."""
+    return pagine / 17.48 + 1.524
+
+
+def copertina_lulu(edizione, dati, pagine, guide=False):
+    """Copertina aperta (retro + dorso + fronte) da <edizione>/copertina.typ e quarta-di-copertina.md."""
+    import typst
+
+    with tempfile.TemporaryDirectory() as tmp:
+        for f in glob.glob(os.path.join(edizione, "*.typ")) + glob.glob(os.path.join(edizione, "*.svg")):
+            shutil.copy(f, tmp)
+        quarta = leggi_introduzione(os.path.join(edizione, "quarta-di-copertina.md"))
+        with open(os.path.join(tmp, "dati.json"), "w", encoding="utf-8") as fh:
+            json.dump({"dorso": dorso_lulu(pagine), "libri": dati["copertina"], "quarta": quarta, "guide": guide}, fh, ensure_ascii=False)
+        return typst.compile(os.path.join(tmp, "copertina.typ"), root=tmp, font_paths=[FONT])
+
+
 def misure_copertina(pagine):
     """Copertina in brossura A5 aperta (retro + dorso + fronte), con 3,175 mm di abbondanza per lato."""
-    dorso = pagine / 17.48 + 1.524
+    dorso = dorso_lulu(pagine)
     return (f"copertina Lulu (brossura A5): dorso {dorso:.1f} mm, file aperto "
             f"{2 * 148 + dorso + 6.35:.1f} x {210 + 6.35:.1f} mm con l'abbondanza; testi ad almeno 12,7 mm dal taglio")
 
 
 def leggi_introduzione(percorso):
     """Testo semplice: paragrafi separati da una riga vuota, '# ' titolo, '## ' sottotitolo,
-    '-- ' firma a destra, *corsivo*, **grassetto**. Gli a capo dentro un paragrafo non contano."""
+    '-- ' firma a destra, *corsivo*, **grassetto**. Gli a capo dentro un paragrafo non contano, tranne
+    nei versetti citati: righe che cominciano con '> ', l'ultima è il riferimento."""
     blocchi = []
     testo = open(percorso, encoding="utf-8-sig").read().replace("\r\n", "\n")
     for grezzo in re.split(r"\n\s*\n", testo.strip()):
+        righe = grezzo.split("\n")
+        if all(r.startswith("> ") for r in righe):
+            blocchi.append({"tipo": "versetto", "righe": [r[2:].strip() for r in righe]})
+            continue
         tipo, t = "paragrafo", " ".join(grezzo.split())
         for segno, nome in (("## ", "sottotitolo"), ("# ", "titolo"), ("-- ", "firma"), ("— ", "firma")):
             if t.startswith(segno):
@@ -186,6 +209,9 @@ def main():
     ap.add_argument("--solo", help="libro:capitoli, per le prove")
     ap.add_argument("--copertina", help='edizione con una scelta di libri: parole della copertina, es. "Salmi|Proverbi|Vangeli e Atti"')
     ap.add_argument("--introduzione", help="file di testo con l'introduzione dell'edizione, solo PDF (vedi leggi_introduzione)")
+    ap.add_argument("--edizione", help="lulu: cartella dell'edizione (copertina.typ, quarta-di-copertina.md e, se c'è, introduzione.md); "
+                                       "scrive anche <out>-copertina.pdf")
+    ap.add_argument("--guide", action="store_true", help="lulu: linee di taglio e sicurezza sulla copertina, solo per controllo")
     ap.add_argument("--senza-presentazioni", action="store_true", help="stampa: solo il testo biblico")
     a = ap.parse_args()
 
@@ -201,6 +227,12 @@ def main():
         "libri": libri,
         "copertina": [p.strip() for p in a.copertina.split("|")] if a.copertina else [],
     }
+    if a.edizione:
+        if a.formato != "lulu":
+            ap.error("--edizione vale solo per il formato lulu")
+        intro = os.path.join(a.edizione, "introduzione.md")
+        if not a.introduzione and os.path.exists(intro):
+            a.introduzione = intro
     if a.introduzione:
         if a.formato == "epub":
             ap.error("--introduzione vale solo per i PDF")
@@ -217,6 +249,11 @@ def main():
         with open(a.out, "wb") as fh:
             fh.write(contenuto)
         print(f"{pagine} pagine, margine interno {dati['margine_interno']} mm\n{misure_copertina(pagine)}", file=sys.stderr)
+        if a.edizione:
+            nome = os.path.splitext(a.out)[0] + "-copertina.pdf"
+            with open(nome, "wb") as fh:
+                fh.write(copertina_lulu(a.edizione, dati, pagine, a.guide))
+            print(f"{nome}: copertina", file=sys.stderr)
     else:
         with open(a.out, "wb") as fh:
             fh.write(pdf(dati))

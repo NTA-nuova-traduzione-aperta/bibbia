@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="605" height="240" viewBox="210 35 605 240" role="img" aria-labelledby="title desc">
+  <title id="title">NTA — Nuova Traduzione Aperta</title>
+  <desc id="desc">Monogramma NTA, con la A che racchiude le pagine di un libro aperto. Logo vettoriale su sfondo trasparente.</desc>
+  <g fill="#034544">
+    <path d="M248.5 76.5 L387.5 234.5 L387.5 76.5" fill="none" stroke="#034544" stroke-width="49" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M248.5 76.5 V234.5" fill="none" stroke="#034544" stroke-width="49" stroke-linecap="round"/>
+    <path d="M446.5 76.5 H570.5 M508.5 76.5 V234.5" fill="none" stroke="#034544" stroke-width="49" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M552 254.8 C578.3 190.1 616.4 110.6 650.2 69.9 C659.1 59.1 667.1 52.3 676.2 52.3 C685.6 52.3 695.2 59.8 704.2 71.2 C737.8 112.6 775.8 191.8 798.5 254.9 C800.2 259.2 795.8 261.1 792.7 257.2 C767.6 221.1 729.6 161.5 683.9 98.1 C679.2 91.3 672.8 90.5 668.1 97.4 C625.1 161.4 585.2 221.5 558.2 257.2 C555.4 261 550.1 260.5 552 254.8 Z"/>
+  </g>
+  <g fill="#BA411C">
+    <path d="M578.8 246 C600.2 217 624.5 194.3 644.3 190.6 C661.2 187.4 671.9 203.8 675.1 256 C654.7 227.3 625.2 221.6 578.8 246 Z"/>
+    <path d="M675.1 256 C679 203.8 690.1 187.5 706.7 190.6 C728.6 194.6 751.5 218.5 774.6 246 C727 221.1 697.8 227.2 675.1 256 Z"/>
+  </g>
+</svg>

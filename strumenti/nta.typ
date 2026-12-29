@@ -98,6 +98,7 @@
       if b.tipo == "titolo" { block(below: 7mm, width: 100%, align(center, text(size: 15pt, fill: blu, pezzi(b)))) }
       else if b.tipo == "sottotitolo" { block(above: 1.4em, below: 0.7em, sticky: true, text(weight: "bold", pezzi(b))) }
       else if b.tipo == "firma" { block(above: 1.4em, width: 100%, align(right, emph(pezzi(b)))) }
+      else if b.tipo == "versetto" { block(above: 1.2em, below: 1.2em, inset: (left: 1.2em), { emph(b.righe.slice(0, -1).join(linebreak())); linebreak(); text(size: 0.9em, b.righe.last()) }) }
       else { par(pezzi(b)) }
     }
   })
