@@ -67,7 +67,7 @@ copertina, tutto in nero, con le pagine pari, apostrofi e virgolette tipografici
 pagine (al massimo 800). Alla fine scrive le misure del file di copertina, dorso compreso.
 
 ```bash
-python strumenti/genera.py --formato lulu --revisione 26.11.2 --solo "19,20,40,41,42,43,44" \
+python strumenti/genera.py --formato lulu --revisione 26.11.3 --solo "19,20,40,41,42,43,44" \
   --copertina "Salmi|Proverbi|Vangeli|Atti degli Apostoli" \
   --caratteri "Nunito Sans|Nunito|9|9.2|0.5" \
   --edizione edizioni/salmi-proverbi-vangeli-atti --out dist/nta-lulu.pdf
