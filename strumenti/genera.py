@@ -65,6 +65,18 @@ def presentazione(file_testo, d):
     return intro
 
 
+def curve(x):
+    """Apostrofi e virgolette dritti -> tipografici, in tutte le stringhe di x. Solo per la stampa: i testi del repo non cambiano."""
+    if isinstance(x, dict):
+        return {k: curve(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [curve(v) for v in x]
+    if not isinstance(x, str):
+        return x
+    x = re.sub(r"""(^|[\s(\[«“‘—])"(?=\S)""", r"\1“", x).replace('"', "”")
+    return re.sub(r"(^|[\s(\[«“—])'(?=\w)", r"\1‘", x).replace("'", "’")
+
+
 def carica(solo, senza_presentazioni=False):
     sel = filtro(solo)
     libri = []
@@ -211,6 +223,8 @@ def main():
     ap.add_argument("--introduzione", help="file di testo con l'introduzione dell'edizione, solo PDF (vedi leggi_introduzione)")
     ap.add_argument("--edizione", help="lulu: cartella dell'edizione (copertina.typ, quarta-di-copertina.md e, se c'è, introduzione.md); "
                                        "scrive anche <out>-copertina.pdf")
+    ap.add_argument("--caratteri", help='PDF: "testo|titoli|corpo|corpo dei Salmi|interlinea dei Salmi in em", es. "Nunito Sans|Nunito|9|9.2|0.5"')
+    ap.add_argument("--una-colonna", default="19", help="stampa e lulu: libri a una colonna, es. 19,20 (di norma solo i Salmi)")
     ap.add_argument("--guide", action="store_true", help="lulu: linee di taglio e sicurezza sulla copertina, solo per controllo")
     ap.add_argument("--senza-presentazioni", action="store_true", help="stampa: solo il testo biblico")
     a = ap.parse_args()
@@ -227,6 +241,11 @@ def main():
         "libri": libri,
         "copertina": [p.strip() for p in a.copertina.split("|")] if a.copertina else [],
     }
+    dati["una_colonna"] = [int(x) for x in a.una_colonna.split(",") if x]
+    if a.caratteri:
+        testo, titoli, corpo, corpo_salmi, interlinea = a.caratteri.split("|")
+        dati["caratteri"] = {"testo": testo, "titoli": titoli, "corpo": float(corpo),
+                              "corpo_salmi": float(corpo_salmi), "interlinea_salmi": float(interlinea)}
     if a.edizione:
         if a.formato != "lulu":
             ap.error("--edizione vale solo per il formato lulu")
@@ -245,6 +264,8 @@ def main():
             qr_svg(qr)
             scrivi_epub(a.out, dati, copertina_png(dati), open(qr, encoding="utf-8").read(), SITO, REPO)
     elif a.formato == "lulu":
+        dati["libri"] = curve(dati["libri"])
+        dati["introduzione"] = curve(dati.get("introduzione", []))
         contenuto, pagine = pdf_lulu(dati)
         with open(a.out, "wb") as fh:
             fh.write(contenuto)

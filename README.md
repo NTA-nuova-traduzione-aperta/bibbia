@@ -63,14 +63,18 @@ Per generarli in locale: `pip install -r strumenti/requisiti.txt`, poi
 ### Edizione per lulu.com
 
 `--formato lulu` genera l'interno A5 da caricare su Lulu (brossura, bianco e nero): come `stampa`, ma senza
-copertina, tutto in nero, con le pagine pari e il margine interno consigliato da Lulu per quel numero di
+copertina, tutto in nero, con le pagine pari, apostrofi e virgolette tipografici (solo nel PDF) e il margine interno consigliato da Lulu per quel numero di
 pagine (al massimo 800). Alla fine scrive le misure del file di copertina, dorso compreso.
 
 ```bash
-python strumenti/genera.py --formato lulu --revisione 26.11.1 --solo "19,20,40,41,42,43,44" \
+python strumenti/genera.py --formato lulu --revisione 26.11.2 --solo "19,20,40,41,42,43,44" \
   --copertina "Salmi|Proverbi|Vangeli|Atti degli Apostoli" \
+  --caratteri "Nunito Sans|Nunito|9|9.2|0.5" \
   --edizione edizioni/salmi-proverbi-vangeli-atti --out dist/nta-lulu.pdf
 ```
+
+`--caratteri` sceglie carattere del testo, carattere dei titoli, corpo, corpo dei Salmi e interlinea dei Salmi (in em); senza,
+tutto è in Libertinus Serif. `--una-colonna 19,20` mette a una colonna altri libri oltre ai Salmi.
 
 `--edizione` è la cartella con `copertina.typ`, `quarta-di-copertina.md` e, se c'è, `introduzione.md`: oltre all'interno
 scrive `dist/nta-lulu-copertina.pdf` (retro, dorso e fronte, con l'abbondanza), con il dorso giusto per le pagine. `--guide`

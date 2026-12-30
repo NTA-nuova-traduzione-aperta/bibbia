@@ -11,13 +11,21 @@
 #let rosso = if lulu { black } else { rgb("#a6231d") }
 #let grigio = if lulu { black } else { luma(90) }
 
-#let corpo = if stampa { 8.4pt } else { 10.5pt }
+// caratteri: di norma Libertinus dappertutto; le edizioni con D.caratteri usano Nunito nei titoli
+#let car = D.at("caratteri", default: none)
+#let nuovi = car != none
+#let f-testo = (if nuovi { car.testo } else { "Libertinus Serif" }, "Noto Serif Hebrew")
+#let f-titoli = (if nuovi { car.titoli } else { "Libertinus Serif" }, "Noto Serif Hebrew")
+#let corpo = if nuovi { car.corpo * 1pt } else if stampa { 8.4pt } else { 10.5pt }
+// testo in carattere da titolo: peso g nelle edizioni con i caratteri nuovi, v (il vecchio) nelle altre
+#let tit(size: 1em, g: "extrabold", v: "regular", ..a, t) = text(font: f-titoli, size: size, weight: if nuovi { g } else { v }, ..a, t)
+#let maiuscoletto(t) = if nuovi { t } else { smallcaps(t) }
 #let colonne = if stampa { 2 } else { 1 }
 
 // edizione con una scelta di libri: le parole della copertina (es. Salmi, Proverbi, Vangeli e Atti)
 #let scelta = D.at("copertina", default: ())
 #set document(title: (if scelta.len() > 0 { scelta.join(" · ") } else { "La Sacra Bibbia" }) + " · Nuova Traduzione Aperta · " + D.revisione, author: "NTA — Nuova Traduzione Aperta")
-#set text(font: ("Libertinus Serif", "Noto Serif Hebrew"), lang: "it", size: corpo, hyphenate: true)
+#set text(font: f-testo, lang: "it", size: corpo, hyphenate: true)
 // le parole ebraiche non vanno spezzate a fine riga
 #show regex("[\u{0590}-\u{05FF}]+( [\u{0590}-\u{05FF}]+)*"): it => box(it)
 #set par(justify: true, leading: if stampa { 0.5em } else { 0.62em }, spacing: if stampa { 0.5em } else { 0.7em })
@@ -37,15 +45,15 @@
 #page[
   #set align(center)
   #v(38mm)
-  #text(size: 20pt, fill: blu)[La Sacra Bibbia]
+  #tit(size: 20pt, fill: blu)[La Sacra Bibbia]
   #if scelta.len() > 0 {
     v(3mm)
-    text(size: 11pt, style: "italic")[#scelta.join(" · ")]
+    if nuovi { tit(size: 11pt, g: "medium", scelta.join(" · ")) } else { text(size: 11pt, style: "italic")[#scelta.join(" · ")] }
   }
   #v(4mm)
-  #text(size: 12pt)[Nuova Traduzione Aperta]
+  #tit(size: 12pt, g: "bold")[Nuova Traduzione Aperta]
   #v(2mm)
-  #text(size: 9.5pt, fill: grigio)[Revisione #D.revisione]
+  #tit(size: 9.5pt, g: "medium", fill: grigio)[Revisione #D.revisione]
   #v(1fr)
   #image(if lulu { "nta-logo-nero.svg" } else { "nta-logo.svg" }, width: 18mm)
 ]
@@ -95,8 +103,8 @@
       if p.stile == "g" { strong(p.t) } else if p.stile == "c" { emph(p.t) } else { p.t }
     }).join()
     for b in introduzione {
-      if b.tipo == "titolo" { block(below: 7mm, width: 100%, align(center, text(size: 15pt, fill: blu, pezzi(b)))) }
-      else if b.tipo == "sottotitolo" { block(above: 1.4em, below: 0.7em, sticky: true, text(weight: "bold", pezzi(b))) }
+      if b.tipo == "titolo" { block(below: 7mm, width: 100%, align(center, tit(size: 15pt, fill: blu, pezzi(b)))) }
+      else if b.tipo == "sottotitolo" { block(above: 1.4em, below: 0.7em, sticky: true, tit(g: "bold", v: "bold", pezzi(b))) }
       else if b.tipo == "firma" { block(above: 1.4em, width: 100%, align(right, emph(pezzi(b)))) }
       else if b.tipo == "versetto" { block(above: 1.2em, below: 1.2em, inset: (left: 1.2em), { emph(b.righe.slice(0, -1).join(linebreak())); linebreak(); text(size: 0.9em, b.righe.last()) }) }
       else { par(pezzi(b)) }
@@ -107,7 +115,7 @@
 
 // Indice dei libri
 #page[
-  #text(size: 13pt, fill: blu)[#if scelta.len() > 0 [Libri] else [Libri della Bibbia]]
+  #tit(size: 13pt, fill: blu)[#if scelta.len() > 0 [Libri] else [Libri della Bibbia]]
   #v(4mm)
   #set text(size: if stampa { 8pt } else { 9.5pt })
   // Antico Testamento a sinistra, Nuovo a destra
@@ -120,7 +128,7 @@
     }
   }
   #let gruppo(titolo, libri) = if libri.len() > 0 {
-    block(below: 2mm, text(size: 0.95em, fill: blu, tracking: 0.05em, weight: "bold", upper(titolo)))
+    block(below: 2mm, tit(size: 0.95em, fill: blu, tracking: 0.05em, g: "bold", v: "bold", upper(titolo)))
     for lib in libri { voce(lib) }
   }
   #let at = D.libri.filter(l => l.book <= 39)
@@ -151,9 +159,9 @@
   else if a.c == 0 { a = (libro: b.libro, c: 1) }
   else if b.c == 0 { b = a }
   let rif = if a.c == -1 { a.libro + " · presentazione" } else if a.libro != b.libro { a.libro + " " + str(a.c) + " – " + b.libro + " " + str(b.c) } else if a.c == b.c { a.libro + " " + str(a.c) } else { a.libro + " " + str(a.c) + "–" + str(b.c) }
-  set text(size: 7.5pt)
+  set text(size: 7.5pt, font: f-titoli, weight: if nuovi { "medium" } else { "regular" })
   let n = counter(page).display()
-  if calc.even(p) { [#n #h(1fr) #smallcaps(rif)] } else { [#smallcaps(rif) #h(1fr) #n] }
+  if calc.even(p) { [#n #h(1fr) #maiuscoletto(rif)] } else { [#maiuscoletto(rif) #h(1fr) #n] }
 }
 
 #set page(
@@ -170,21 +178,21 @@
 
 #show heading.where(level: 1): it => {
   set align(center)
-  set text(size: if stampa { 15pt } else { 18pt }, weight: "regular", fill: blu)
+  set text(font: f-titoli, size: if stampa { 15pt } else { 18pt }, weight: if nuovi { "extrabold" } else { "regular" }, fill: blu)
   block(above: 2mm, below: if stampa { 5mm } else { 7mm }, it.body)
 }
 
-#let num-v(v) = box(text(size: 0.62em, weight: "bold", baseline: -0.38em)[#v])
-#let num-cap(c) = box(text(size: if stampa { 14pt } else { 17pt }, weight: "bold", fill: blu, baseline: 0pt)[#c]) + "\u{2060}\u{2002}\u{2060}"
+#let num-v(v) = box(tit(size: 0.62em, g: "bold", v: "bold", baseline: -0.38em)[#v])
+#let num-cap(c) = box(tit(size: if stampa { 14pt } else { 17pt }, v: "bold", fill: blu, baseline: 0pt)[#c]) + "\u{2060}\u{2002}\u{2060}"
 #let titolo(t) = block(above: if stampa { 0.9em } else { 1.2em }, below: 0.45em, sticky: true,
-  align(center, text(weight: "bold", size: 0.95em, t)))
-#let salmo(c) = block(above: 1.1em, below: 0.3em, sticky: true, align(center, text(size: 1.05em, fill: blu, smallcaps[Salmo #c])))
+  align(center, tit(g: "bold", v: "bold", size: 0.95em, t)))
+#let salmo(c) = block(above: 1.1em, below: 0.3em, sticky: true, align(center, tit(size: 1.05em, fill: blu, maiuscoletto[Salmo #c])))
 
 #let nota(v) = if "n" in v { footnote(v.n) } else { [] }
 
 // ---------- Presentazione del libro (la scheda dell'app) ----------
 #let etichetta(t) = block(above: 1.6em, below: 0.5em, sticky: true,
-  text(size: 0.82em, fill: blu, tracking: 0.06em, weight: "bold", upper(t)))
+  tit(size: 0.82em, fill: blu, tracking: 0.06em, g: "bold", v: "bold", upper(t)))
 #let paragrafi(t) = for p in t.split("\n\n") { par(p.trim()) }
 #let presentazione(lib) = {
   let i = lib.intro
@@ -229,8 +237,8 @@
   pagebreak(weak: true)
 }
 
-// i Salmi a una colonna anche nell'edizione per la stampa
-#let poetici = (19,)
+// i Salmi a una colonna anche nell'edizione per la stampa (altri libri con --una-colonna)
+#let poetici = D.at("una_colonna", default: (19,))
 #for lib in D.libri {
   pagebreak(weak: true, to: if stampa { none } else { none })
   let poetico = stampa and lib.book in poetici
@@ -239,7 +247,10 @@
   if "intro" in lib { presentazione(lib) }
   // il testo dei libri poetici su una colonna, con il corpo più grande (la presentazione resta a due)
   set page(columns: if poetico { 1 } else { colonne })
-  set text(size: if poetico { 9.6pt } else { corpo })
+  set text(size: if poetico { if nuovi { car.corpo_salmi * 1pt } else { 9.6pt } } else { corpo })
+  // interlinea dei versi: nei Salmi delle edizioni con i caratteri nuovi si sceglie a parte
+  let interlinea = if poetico and nuovi { car.interlinea_salmi * 1em } else if stampa { 0.5em } else { 0.62em }
+  let tra-versetti = if poetico and nuovi { interlinea + 0.08em } else { 0.55em }
   let pezzi = ()        // paragrafo in prosa in costruzione
   let cap = 0
   for v in lib.verses {
@@ -259,8 +270,9 @@
     if "t" in v { titolo(v.t) }
     let segno = if nuovo-cap and not sal { num-cap(v.c) } else { num-v(v.v) + "\u{2060}\u{202F}\u{2060}" }
     if poesia {
-      block(above: 0.55em, below: 0.55em, {
-        set par(justify: false, hanging-indent: 1.8em, spacing: if stampa { 0.5em } else { 0.62em })
+      block(above: tra-versetti, below: tra-versetti, {
+        set par(justify: false, hanging-indent: 1.8em, spacing: interlinea)
+        set par(leading: interlinea) if poetico and nuovi
         for (i, r) in righe.enumerate() {
           par([#h(if i == 0 { 0em } else { 0.8em })#if i == 0 { segno }#r#if i == righe.len() - 1 { nota(v) }])
         }
