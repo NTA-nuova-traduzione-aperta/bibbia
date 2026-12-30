@@ -33,7 +33,11 @@
 // ---------- Pagine iniziali, senza intestazione ----------
 // per lulu il margine interno dipende dal numero di pagine: lo calcola genera.py
 #let interno = D.at("margine_interno", default: 20) * 1mm
-#set page(paper: "a5", margin: if lulu { (inside: interno, outside: 15mm, y: 18mm) } else { 18mm }, header: none, footer: none)
+// alcuni stampatori vogliono l'abbondanza anche sull'interno e un A5 da 148,5 mm: la gabbia del testo non cambia
+#let abb = D.at("abbondanza_interno", default: 0) * 1mm
+#let largo = D.at("larghezza_interno", default: 148) * 1mm
+#let extra = largo - 148mm
+#set page(width: largo + 2 * abb, height: 210mm + 2 * abb, margin: if lulu { (inside: interno + abb, outside: 15mm + extra + abb, y: 18mm + abb) } else { 18mm }, header: none, footer: none)
 
 // per lulu la copertina è un file a parte: l'interno comincia dal frontespizio
 #if not lulu {
@@ -149,7 +153,7 @@
   let tutte = query(<cap>)
   let qui = tutte.filter(m => m.location().page() == p)
   let prima = tutte.filter(m => m.location().page() < p)
-  let inizio = if qui.len() > 0 and (prima.len() == 0 or qui.first().value.libro != prima.last().value.libro or qui.first().location().position().y < 30mm) { qui.first() } else if prima.len() > 0 { prima.last() } else { none }
+  let inizio = if qui.len() > 0 and (prima.len() == 0 or qui.first().value.libro != prima.last().value.libro or qui.first().location().position().y < 30mm + abb) { qui.first() } else if prima.len() > 0 { prima.last() } else { none }
   let fine = if qui.len() > 0 { qui.last() } else { inizio }
   if inizio == none { return }
   let a = inizio.value
@@ -166,10 +170,10 @@
 
 #set page(
   // lulu: 12,7 mm di sicurezza su ogni lato, testatina compresa
-  margin: if lulu { (inside: interno, outside: 13.5mm, top: 19mm, bottom: 14mm) } else if stampa { (inside: 20mm, outside: 11mm, top: 15mm, bottom: 13mm) } else { (inside: 16mm, outside: 14mm, top: 17mm, bottom: 15mm) },
+  margin: if lulu { (inside: interno + abb, outside: 13.5mm + extra + abb, top: 19mm + abb, bottom: 14mm + abb) } else if stampa { (inside: 20mm, outside: 11mm, top: 15mm, bottom: 13mm) } else { (inside: 16mm, outside: 14mm, top: 17mm, bottom: 15mm) },
   columns: colonne,
   header: intestazione,
-  header-ascent: if lulu { 18% } else { 35% },
+  header-ascent: if lulu { 0.18 * 19mm } else { 35% },
 )
 #set columns(gutter: 4.5mm)
 #set footnote.entry(separator: line(length: 25%, stroke: 0.3pt), gap: 0.3em)
@@ -285,12 +289,14 @@
   [#metadata(none) <fine-libro>]
 }
 
-// lulu: numero di pagine pari; genera.py legge il totale per il margine interno e il dorso
+// lulu: numero di pagine pari (o multiplo di 4, secondo lo stampatore); genera.py legge il totale per il margine interno e il dorso
 // (l'ultima pagina si prende dalla fine dell'ultimo libro: qui lo stile di pagina è già cambiato)
 #if lulu {
   context {
     let ultima = query(<fine-libro>).last().location().page()
-    if calc.odd(ultima) { page(columns: 1, header: none)[#hide[.]] }
-    [#metadata(ultima + calc.rem(ultima, 2)) <pagine>]
+    let m = D.at("multiplo_pagine", default: 2)
+    let bianche = calc.rem(m - calc.rem(ultima, m), m)
+    for _ in range(bianche) { page(columns: 1, header: none)[#hide[.]] }
+    [#metadata(ultima + bianche) <pagine>]
   }
 }

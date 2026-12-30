@@ -80,6 +80,10 @@ tutto è in Libertinus Serif. `--una-colonna 19,20` mette a una colonna altri li
 scrive `dist/nta-lulu-copertina.pdf` (retro, dorso e fronte, con l'abbondanza), con il dorso giusto per le pagine. `--guide`
 aggiunge le linee di taglio e di sicurezza, solo per controllo.
 
+`--stampatore` cambia misure, dorso e multiplo delle pagine: `lulu` (predefinito), `sprint24-90g`, `sprint24-80g` (Usomano Diablo,
+copertina da 300 g, 5 mm di abbondanza anche sull'interno), `kdp-crema`, `kdp-bianca`. `--margine-interno 16` fissa il margine interno.
+Per Sprint24 i due PDF passano poi da `strumenti/prestampa.py` (interno solo nero, copertina in CMYK).
+
 `--introduzione` (facoltativa) è un file di testo: paragrafi separati da una riga vuota, `# ` titolo,
 `## ` sottotitolo, `-- ` firma a destra, `*corsivo*`, `**grassetto**`,
 righe con `> ` per un versetto citato (l'ultima è il riferimento).

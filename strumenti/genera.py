@@ -121,17 +121,17 @@ def margine_lulu(pagine):
     sys.exit(f"{pagine} pagine: Lulu ne rilega al massimo 800, dividi l'edizione in più volumi")
 
 
-def pdf_lulu(dati):
-    """PDF dell'interno e numero di pagine; il margine interno cresce con le pagine."""
+def pdf_lulu(dati, fisso=None):
+    """PDF dell'interno e numero di pagine; il margine interno cresce con le pagine (o è `fisso`, in mm)."""
     import typst
 
     with tempfile.TemporaryDirectory() as tmp:
-        dati["margine_interno"] = 25
+        dati["margine_interno"] = fisso or 25
         while True:
             prepara_typst(tmp, dati)
             compilatore = typst.Compiler(os.path.join(tmp, "nta.typ"), root=tmp, font_paths=[FONT], sys_inputs=ingressi(dati))
             pagine = json.loads(compilatore.query("<pagine>", field="value", one=True))
-            serve = margine_lulu(pagine)
+            serve = fisso or margine_lulu(pagine)
             # si allarga sempre; si stringe solo dal valore di partenza, così il ciclo finisce
             if serve == dati["margine_interno"] or (serve < dati["margine_interno"] and dati.get("_provato")):
                 return compilatore.compile(), pagine
@@ -140,10 +140,30 @@ def pdf_lulu(dati):
 
 def dorso_lulu(pagine):
     """Dorso della brossura, in mm (formula della Lulu Book Creation Guide)."""
-    return pagine / 17.48 + 1.524
+    return round((pagine / 17.48 + 1.524) / 25.4, 3) * 25.4  # Lulu arrotonda al millesimo di pollice
 
 
-def copertina_lulu(edizione, dati, pagine, guide=False):
+def dorso_a_foglio(spessore, fisso=0.0):
+    """Dorso in mm da spessore del foglio (2 pagine) e quota fissa di copertina e colla."""
+    return lambda pagine: pagine / 2 * spessore + fisso
+
+
+# Formato rifilato della copertina, abbondanza (copertina e, se serve, interno), pagine multiple di, dorso: tutto in mm.
+# sprint24: configuratore dei libri in brossura fresata (dicembre 2026), copertina da 300 g, interno Usomano Diablo:
+#   foglio 0,115 (90 g) o 0,103 (80 g) + 0,652 fissi; le pagine devono essere multiple di 4.
+# kdp: guida KDP G201953020 e GVBQ3CMEQW3W2VL6; 0,0025 pollici a pagina la carta crema, 0,002252 la bianca.
+A5_POLLICI = {"larghezza": 5.83 * 25.4, "altezza": 8.27 * 25.4, "abbondanza": 3.175, "abbondanza_interno": 0, "multiplo": 2}
+A5_SPRINT = {"larghezza": 148.5, "altezza": 210, "abbondanza": 5, "abbondanza_interno": 5, "multiplo": 4}
+STAMPATORI = {
+    "lulu": {**A5_POLLICI, "dorso": dorso_lulu},
+    "sprint24-90g": {**A5_SPRINT, "dorso": dorso_a_foglio(0.115, 0.652)},
+    "sprint24-80g": {**A5_SPRINT, "dorso": dorso_a_foglio(0.103, 0.652)},
+    "kdp-crema": {**A5_POLLICI, "dorso": dorso_a_foglio(2 * 0.0025 * 25.4)},
+    "kdp-bianca": {**A5_POLLICI, "dorso": dorso_a_foglio(2 * 0.002252 * 25.4)},
+}
+
+
+def copertina_lulu(edizione, dati, pagine, st, guide=False):
     """Copertina aperta (retro + dorso + fronte) da <edizione>/copertina.typ e quarta-di-copertina.md."""
     import typst
 
@@ -152,15 +172,17 @@ def copertina_lulu(edizione, dati, pagine, guide=False):
             shutil.copy(f, tmp)
         quarta = leggi_introduzione(os.path.join(edizione, "quarta-di-copertina.md"))
         with open(os.path.join(tmp, "dati.json"), "w", encoding="utf-8") as fh:
-            json.dump({"dorso": dorso_lulu(pagine), "libri": dati["copertina"], "quarta": quarta, "guide": guide}, fh, ensure_ascii=False)
+            json.dump({"dorso": st["dorso"](pagine), "larghezza": st["larghezza"], "altezza": st["altezza"],
+                       "abbondanza": st["abbondanza"], "libri": dati["copertina"], "quarta": quarta, "guide": guide}, fh, ensure_ascii=False)
         return typst.compile(os.path.join(tmp, "copertina.typ"), root=tmp, font_paths=[FONT])
 
 
-def misure_copertina(pagine):
-    """Copertina in brossura A5 aperta (retro + dorso + fronte), con 3,175 mm di abbondanza per lato."""
-    dorso = dorso_lulu(pagine)
-    return (f"copertina Lulu (brossura A5): dorso {dorso:.1f} mm, file aperto "
-            f"{2 * 148 + dorso + 6.35:.1f} x {210 + 6.35:.1f} mm con l'abbondanza; testi ad almeno 12,7 mm dal taglio")
+def misure_copertina(pagine, nome):
+    """Copertina in brossura A5 aperta (retro + dorso + fronte), con l'abbondanza su ogni lato."""
+    st = STAMPATORI[nome]
+    dorso, abb = st["dorso"](pagine), st["abbondanza"]
+    return (f"copertina {nome} (brossura A5): dorso {dorso:.2f} mm, file aperto {2 * st['larghezza'] + dorso + 2 * abb:.2f} x "
+            f"{st['altezza'] + 2 * abb:.2f} mm con {abb} mm di abbondanza; testi ad almeno 12,7 mm dal taglio")
 
 
 def leggi_introduzione(percorso):
@@ -225,6 +247,9 @@ def main():
                                        "scrive anche <out>-copertina.pdf")
     ap.add_argument("--caratteri", help='PDF: "testo|titoli|corpo|corpo dei Salmi|interlinea dei Salmi in em", es. "Nunito Sans|Nunito|9|9.2|0.5"')
     ap.add_argument("--una-colonna", default="19", help="stampa e lulu: libri a una colonna, es. 19,20 (di norma solo i Salmi)")
+    ap.add_argument("--stampatore", choices=sorted(STAMPATORI), default="lulu",
+                    help="lulu: misure di copertina e interno per un altro stampatore (vedi STAMPATORI)")
+    ap.add_argument("--margine-interno", type=float, help="lulu: margine interno fisso in mm, invece di quello consigliato da Lulu")
     ap.add_argument("--guide", action="store_true", help="lulu: linee di taglio e sicurezza sulla copertina, solo per controllo")
     ap.add_argument("--senza-presentazioni", action="store_true", help="stampa: solo il testo biblico")
     a = ap.parse_args()
@@ -266,14 +291,18 @@ def main():
     elif a.formato == "lulu":
         dati["libri"] = curve(dati["libri"])
         dati["introduzione"] = curve(dati.get("introduzione", []))
-        contenuto, pagine = pdf_lulu(dati)
+        st = STAMPATORI[a.stampatore]
+        dati["multiplo_pagine"], dati["abbondanza_interno"] = st["multiplo"], st["abbondanza_interno"]
+        if st["abbondanza_interno"]:
+            dati["larghezza_interno"] = st["larghezza"]
+        contenuto, pagine = pdf_lulu(dati, a.margine_interno)
         with open(a.out, "wb") as fh:
             fh.write(contenuto)
-        print(f"{pagine} pagine, margine interno {dati['margine_interno']} mm\n{misure_copertina(pagine)}", file=sys.stderr)
+        print(f"{pagine} pagine, margine interno {dati['margine_interno']} mm\n{misure_copertina(pagine, a.stampatore)}", file=sys.stderr)
         if a.edizione:
             nome = os.path.splitext(a.out)[0] + "-copertina.pdf"
             with open(nome, "wb") as fh:
-                fh.write(copertina_lulu(a.edizione, dati, pagine, a.guide))
+                fh.write(copertina_lulu(a.edizione, dati, pagine, st, a.guide))
             print(f"{nome}: copertina", file=sys.stderr)
     else:
         with open(a.out, "wb") as fh:

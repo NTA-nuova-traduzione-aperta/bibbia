@@ -1,10 +1,10 @@
-// Copertina per Lulu (brossura A5): retro + dorso + fronte in una pagina, con l'abbondanza.
+// Copertina (brossura A5): retro + dorso + fronte in una pagina, con l'abbondanza.
 // La compila genera.py --formato lulu --edizione <questa cartella>, che passa dorso e testi della quarta.
 #let D = json("dati.json")
-#let abb = 3.175mm              // abbondanza Lulu su ogni lato
+#let abb = D.abbondanza * 1mm   // abbondanza su ogni lato
 #let sic = 12.7mm               // margine di sicurezza dei testi
-#let L = 148mm
-#let H = 210mm
+#let L = D.larghezza * 1mm      // A5 rifilato: cambia di poco con lo stampatore (STAMPATORI in genera.py)
+#let H = D.altezza * 1mm
 #let dorso = D.dorso * 1mm
 #let petrolio = rgb("#034544")
 #let terracotta = rgb("#BA411C")
