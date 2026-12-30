@@ -197,7 +197,7 @@
 #let presentazione(lib) = {
   let i = lib.intro
   marca-cap(lib.name, 0)
-  set text(size: corpo * 0.94)
+  set text(size: corpo * if nuovi { 0.91 } else { 0.94 })
   set par(justify: true, spacing: 0.8em)
   if "theme" in i {
     block(below: 1.2em, align(center, text(style: "italic", size: 1.06em, i.theme)))
